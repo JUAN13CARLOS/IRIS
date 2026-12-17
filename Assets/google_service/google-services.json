@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "292505154058",
+    "project_id": "lab3-arenared",
+    "storage_bucket": "lab3-arenared.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:292505154058:android:18d4a0253ea3dc4619e5f3",
+        "android_client_info": {
+          "package_name": "edu.laboratorio.arenared"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0mX3Twb_hk6lQbUGFY01Ar6DyEek0i1s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
