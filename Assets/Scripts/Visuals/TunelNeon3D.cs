@@ -41,20 +41,20 @@ namespace Iris.Visuals
 
         private readonly Color[] biomasPrimarios =
         {
-            new Color(0.0f, 2.2f, 2.8f, 1f),  // Cian Cyber
-            new Color(0.15f, 1.1f, 3.0f, 1f), // Azul Eléctrico
-            new Color(1.6f, 0.3f, 2.8f, 1f),  // Violeta Synthwave
-            new Color(2.7f, 0.2f, 1.6f, 1f),  // Magenta Neón
-            new Color(2.8f, 1.9f, 0.2f, 1f)   // Dorado Solar (Fever)
+            new Color(0.0f, 1.45f, 1.85f, 1f),  // Cian Cyber
+            new Color(0.15f, 0.75f, 1.95f, 1f), // Azul Eléctrico
+            new Color(1.15f, 0.25f, 1.85f, 1f), // Violeta Synthwave
+            new Color(1.85f, 0.15f, 1.15f, 1f), // Magenta Neón
+            new Color(1.85f, 1.25f, 0.15f, 1f)  // Dorado Solar (Fever)
         };
 
         private readonly Color[] biomasSecundarios =
         {
-            new Color(2.2f, 0.2f, 1.8f, 1f),
-            new Color(0.0f, 2.4f, 2.2f, 1f),
-            new Color(0.2f, 1.8f, 2.8f, 1f),
-            new Color(2.8f, 0.8f, 0.2f, 1f),
-            new Color(0.2f, 2.6f, 2.4f, 1f)
+            new Color(1.55f, 0.18f, 1.25f, 1f),
+            new Color(0.0f, 1.60f, 1.45f, 1f),
+            new Color(0.15f, 1.25f, 1.85f, 1f),
+            new Color(1.85f, 0.55f, 0.15f, 1f),
+            new Color(0.15f, 1.70f, 1.55f, 1f)
         };
 
         private void Awake()

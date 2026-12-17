@@ -26,6 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _DamageFlash: 0
+    - _EdgeThickness: 1.65
     - _SeamDensity: 6
     m_Colors:
     - _AccentColor: {r: 0, g: 2.4, b: 3, a: 1}

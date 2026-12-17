@@ -10,11 +10,11 @@ namespace Iris.Visuals
     public class CamaraSeguimiento3D : MonoBehaviour
     {
         [Header("Seguimiento")]
-        public float suavizadoPosicion = 0.10f;
-        public float suavizadoRotacion = 9f;
-        public float distanciaAtras = 5.4f;
-        public float alturaSobreNave = 1.35f;
-        public float distanciaMiraZ = 18f;
+        public float suavizadoPosicion = 0.09f;
+        public float suavizadoRotacion = 10f;
+        public float distanciaAtras = 7.8f;
+        public float alturaSobreNave = 2.15f;
+        public float distanciaMiraZ = 16f;
 
         [Header("FOV y Confort Anti-Mareo")]
         public float fovNormal = 62f;
@@ -59,10 +59,10 @@ namespace Iris.Visuals
 
             if (objetivoNave != null)
             {
-                // Posición hacia el centro del túnel detrás de la nave para máxima visibilidad
+                // Ángulo 3D superior-trasero elegante con la nave completa bien encuadrada adelante
                 Vector3 dirHaciaCentro = (-new Vector3(objetivoNave.position.x, objetivoNave.position.y, 0f)).normalized;
-                posDeseada = objetivoNave.position + dirHaciaCentro * alturaSobreNave + new Vector3(0f, 0.35f, -distanciaAtras);
-                puntoMira = new Vector3(objetivoNave.position.x * 0.45f, objetivoNave.position.y * 0.45f, distanciaMiraZ);
+                posDeseada = objetivoNave.position + dirHaciaCentro * alturaSobreNave + new Vector3(0f, 0f, -distanciaAtras);
+                puntoMira = new Vector3(objetivoNave.position.x * 0.88f, objetivoNave.position.y * 0.88f, distanciaMiraZ);
             }
             else
             {

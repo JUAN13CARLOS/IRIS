@@ -194,6 +194,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Iris.Gameplay.Obstaculo3D
   tipo: 2
-  radioOrbita: 4.1
+  radioOrbita: 5.25
   zInicial: 96
   zDespawn: -6

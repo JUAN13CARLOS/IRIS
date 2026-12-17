@@ -199,18 +199,11 @@ namespace Iris.Visuals
             AgregarCaja(triVerts, new Vector3(-0.46f, -0.04f, -0.62f), new Vector3(0.16f, 0.14f, 0.34f));
             AgregarCaja(triVerts, new Vector3(0.46f, -0.04f, -0.62f), new Vector3(0.16f, 0.14f, 0.34f));
 
-            Mesh mesh = new Mesh { name = "Malla_NaveJugador3D" };
-            int[] tris = new int[triVerts.Count];
+            Mesh mesh = ConstruirMallaBaricentrica("Malla_NaveJugador3D", triVerts);
             Vector2[] uvs = new Vector2[triVerts.Count];
             for (int i = 0; i < triVerts.Count; i++)
-            {
-                tris[i] = i;
                 uvs[i] = new Vector2(triVerts[i].x * 0.5f + 0.5f, triVerts[i].z * 0.5f + 0.5f);
-            }
-            mesh.SetVertices(triVerts);
             mesh.uv = uvs;
-            mesh.triangles = tris;
-            mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
         }

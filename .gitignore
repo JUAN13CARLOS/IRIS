@@ -49,3 +49,7 @@ firebase_unity_sdk/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Carpetas locales de planificacion y entregables Word
+recursos/
+*.docx

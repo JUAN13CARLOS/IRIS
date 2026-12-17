@@ -18,7 +18,7 @@ namespace Iris.Gameplay
         private static readonly int IdAccentColor = Shader.PropertyToID("_AccentColor");
 
         [Header("Movimiento en Túnel")]
-        public float radioOrbita = 4.1f;
+        public float radioOrbita = 5.05f;
         public float velocidadGiro = 2.65f;
         public float maxBanking = 38f;
         public int vidasMaximas = 20;
@@ -80,7 +80,7 @@ namespace Iris.Gameplay
 
             var col = GetComponent<SphereCollider>();
             col.isTrigger = true;
-            col.radius = 0.52f;
+            col.radius = 0.65f;
         }
 
         public override void OnNetworkSpawn()
@@ -153,23 +153,44 @@ namespace Iris.Gameplay
             }
         }
 
+        private static readonly Color[] PaletaNave =
+        {
+            new Color(0.0f, 0.95f, 1.0f, 1f), // Cian
+            new Color(0.2f, 0.55f, 1.0f, 1f), // Azul Eléctrico
+            new Color(0.65f, 0.25f, 1.0f, 1f), // Violeta
+            new Color(1.0f, 0.15f, 0.65f, 1f), // Magenta
+            new Color(1.0f, 0.25f, 0.35f, 1f)  // Neón Rosa
+        };
+
+        private Color ObtenerColorDinamicoNave()
+        {
+            if (MegaTurboActivo.Value || Combo.Value >= 5)
+                return new Color(1.0f, 0.85f, 0.15f, 1f);
+
+            float fase = OwnerClientId == 0 ? 0f : 2.5f;
+            float t = (Time.time * 0.35f + fase) % PaletaNave.Length;
+            int idx = Mathf.FloorToInt(t);
+            int next = (idx + 1) % PaletaNave.Length;
+            return Color.Lerp(PaletaNave[idx], PaletaNave[next], t - idx);
+        }
+
         private void AplicarIdentidadColor()
         {
-            Color hdrColor = OwnerClientId == 0
-                ? new Color(0f, 2.4f, 3.0f, 1f)   // J1: Cian
-                : new Color(2.8f, 0.25f, 1.8f, 1f); // J2: Magenta
-
-            Color ldrColor = OwnerClientId == 0 ? Color.cyan : new Color(1f, 0.2f, 0.75f);
+            Color baseCol = ObtenerColorDinamicoNave();
+            Color hdrColor = baseCol * 2.3f;
+            hdrColor.a = 1f;
 
             if (rendererCasco != null)
             {
+                float flash = iFramesRestantes > 0f ? (0.5f + 0.5f * Mathf.Sin(Time.time * 38f)) : 0f;
                 rendererCasco.GetPropertyBlock(propBlock);
                 propBlock.SetColor(IdAccentColor, hdrColor);
+                propBlock.SetFloat(IdDamageFlash, flash);
                 rendererCasco.SetPropertyBlock(propBlock);
             }
-            if (luzNave != null) luzNave.color = ldrColor;
-            if (estelaIzq != null) { estelaIzq.startColor = ldrColor; estelaIzq.endColor = new Color(ldrColor.r, ldrColor.g, ldrColor.b, 0f); }
-            if (estelaDer != null) { estelaDer.startColor = ldrColor; estelaDer.endColor = new Color(ldrColor.r, ldrColor.g, ldrColor.b, 0f); }
+            if (luzNave != null) luzNave.color = baseCol;
+            if (estelaIzq != null) { estelaIzq.startColor = baseCol; estelaIzq.endColor = new Color(baseCol.r, baseCol.g, baseCol.b, 0f); }
+            if (estelaDer != null) { estelaDer.startColor = baseCol; estelaDer.endColor = new Color(baseCol.r, baseCol.g, baseCol.b, 0f); }
         }
 
         private void Update()
@@ -271,13 +292,7 @@ namespace Iris.Gameplay
             if (conoLlamaIzq != null) conoLlamaIzq.localScale = new Vector3(1f, 1f, largoLlama);
             if (conoLlamaDer != null) conoLlamaDer.localScale = new Vector3(1f, 1f, largoLlama);
 
-            if (rendererCasco != null)
-            {
-                float flash = iFramesRestantes > 0f ? (0.5f + 0.5f * Mathf.Sin(Time.time * 38f)) : 0f;
-                rendererCasco.GetPropertyBlock(propBlock);
-                propBlock.SetFloat(IdDamageFlash, flash);
-                rendererCasco.SetPropertyBlock(propBlock);
-            }
+            AplicarIdentidadColor();
         }
 
         private void OnTriggerEnter(Collider other)

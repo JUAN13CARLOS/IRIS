@@ -12,6 +12,7 @@ using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -31,6 +32,7 @@ namespace Iris.Editor
         private const string ScenePath = "Assets/Scenes/IrisGame.unity";
         private const string VolumeProfilePath = "Assets/Settings/IrisNeonProfile.asset";
         private const string NetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
+        private const string WindowsBuildPath = "Builds/Windows/Iris.exe";
 
         [MenuItem("Tools/Iris/Construir Proyecto Completo")]
         public static void ConstruirProyectoCompleto()
@@ -39,6 +41,7 @@ namespace Iris.Editor
             EnsureFolder(MeshesDir);
             EnsureFolder(MaterialsDir);
             EnsureFolder("Assets/Scenes");
+            EnsureFolder("Assets/UI/Sprites");
 
             ConfigurarAudioDecompressOnLoad();
             ConfigurarURPRenderAssets();
@@ -56,6 +59,7 @@ namespace Iris.Editor
 
             // 2. Materiales URP con Shaders HLSL propios
             Material matTunel = CrearMaterial("Mat_TunelNeon.mat", "Iris/TunnelGrid");
+            matTunel.SetFloat("_LineWidth", 0.014f);
             Material matNave = CrearMaterial("Mat_NaveJugador.mat", "Iris/ShipHull");
             Material matCabina = CrearMaterial("Mat_CabinaNave.mat", "Iris/HexShield");
             matCabina.SetColor("_ShieldColor", new Color(0.2f, 1.8f, 2.5f, 1f));
@@ -198,6 +202,36 @@ namespace Iris.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[IrisSetupTool] Proyecto Iris construido y guardado correctamente en " + ScenePath);
+        }
+
+        [MenuItem("Tools/Iris/Compilar Windows (.exe)")]
+        public static void BuildWindowsStandalone()
+        {
+            string buildDir = Path.GetDirectoryName(Path.GetFullPath(WindowsBuildPath));
+            if (!Directory.Exists(buildDir)) Directory.CreateDirectory(buildDir);
+
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = WindowsBuildPath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new Exception($"Build Windows falló: {report.summary.result}, errores: {report.summary.totalErrors}");
+
+            string builtJson = Path.Combine(buildDir, "Iris_Data", "StreamingAssets", "google-services-desktop.json");
+            if (!File.Exists(builtJson))
+                throw new Exception($"Falta google-services-desktop.json en el build: {builtJson}");
+
+            Debug.Log($"[IrisSetupTool] BUILD WINDOWS EXITOSO: {WindowsBuildPath} ({report.summary.totalSize} bytes).");
         }
 
         public static void VerificarProyectoCompleto()
@@ -439,6 +473,7 @@ namespace Iris.Editor
             trDer.time = 0.25f; trDer.startWidth = 0.08f; trDer.endWidth = 0f; trDer.sharedMaterial = matTrail;
             nave.estelaDer = trDer;
 
+            root.transform.localScale = Vector3.one * 0.56f;
             string path = $"{PrefabsDir}/NaveJugador3D.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             UnityEngine.Object.DestroyImmediate(root);
@@ -492,12 +527,36 @@ namespace Iris.Editor
             }
         }
 
+        private static Sprite GuardarSpriteUI(Texture2D tex, string nombre, Vector4 border)
+        {
+            string path = $"Assets/UI/Sprites/{nombre}.png";
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (imp != null)
+            {
+                imp.textureType = TextureImporterType.Sprite;
+                imp.spriteImportMode = SpriteImportMode.Single;
+                imp.spriteBorder = border;
+                imp.filterMode = FilterMode.Bilinear;
+                imp.mipmapEnabled = false;
+                imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
         private static void ConstruirCanvasUI(
             ResultadosFirebaseIris firebase,
             EstadoPartidaRed estado,
             CatalogoMusica catalogo,
             AudioSource fuenteMusica)
         {
+            Sprite sprPanel = GuardarSpriteUI(GeneradorSpritesUI.CrearTexturaPanelNeon(), "PanelNeon", new Vector4(24, 24, 24, 24));
+            Sprite sprBoton = GuardarSpriteUI(GeneradorSpritesUI.CrearTexturaBotonNeon(), "BotonNeon", new Vector4(20, 20, 20, 20));
+            Sprite sprInput = GuardarSpriteUI(GeneradorSpritesUI.CrearTexturaInputNeon(), "InputNeon", new Vector4(12, 12, 12, 12));
+            Sprite sprBarra = GuardarSpriteUI(GeneradorSpritesUI.CrearTexturaBarraNeon(), "BarraNeon", new Vector4(14, 4, 14, 4));
+            Sprite sprLinea = GuardarSpriteUI(GeneradorSpritesUI.CrearTexturaLineaDivisora(), "LineaDivisora", Vector4.zero);
+
             GameObject canvasObj = new GameObject("CanvasIris");
             Canvas canvas = canvasObj.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -514,104 +573,166 @@ namespace Iris.Editor
             ctrl.fuenteMusica = fuenteMusica;
 
             TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
-            Color panelBg = new Color(0.03f, 0.04f, 0.10f, 0.88f);
-            Color cian = new Color(0f, 0.92f, 1f, 1f);
-            Color magenta = new Color(1f, 0.2f, 0.7f, 1f);
+            Color panelTint = new Color(0.06f, 0.14f, 0.28f, 0.96f);
+            Color subCardTint = new Color(0.04f, 0.08f, 0.18f, 0.90f);
+            Color cian = new Color(0f, 0.94f, 1f, 1f);
+            Color magenta = new Color(1f, 0.22f, 0.72f, 1f);
+            Color oro = new Color(1f, 0.85f, 0.2f, 1f);
 
-            // 1. Panel Login
-            GameObject pLogin = CrearPanel(canvasObj.transform, "PanelLogin", new Vector2(620, 560), panelBg);
+            // 1. Panel Login (Estética profesional sci-fi)
+            GameObject pLogin = CrearPanel(canvasObj.transform, "PanelLogin", Vector2.zero, new Vector2(660, 620), sprPanel, panelTint, true);
             ctrl.panelLogin = pLogin;
-            CrearTexto(pLogin.transform, "NEON VORTEX 3D : IRIS", new Vector2(0, 215), new Vector2(560, 60), 34, cian, font);
-            ctrl.inputCorreo = CrearInput(pLogin.transform, "Correo electrónico...", new Vector2(0, 120), new Vector2(500, 52), font, false);
-            ctrl.inputClave = CrearInput(pLogin.transform, "Contraseña...", new Vector2(0, 50), new Vector2(500, 52), font, true);
-            ctrl.btnIniciarSesion = CrearBoton(pLogin.transform, "INICIAR SESIÓN", new Vector2(-130, -30), new Vector2(240, 52), cian, font);
-            ctrl.btnRegistrarCuenta = CrearBoton(pLogin.transform, "CREAR CUENTA", new Vector2(130, -30), new Vector2(240, 52), magenta, font);
-            ctrl.btnConsultarRecord = CrearBoton(pLogin.transform, "CONSULTAR MI RÉCORD", new Vector2(0, -100), new Vector2(360, 44), new Color(0.2f, 0.6f, 1f), font);
-            ctrl.txtRecordLogin = CrearTexto(pLogin.transform, "Mejor Puntaje Iris: —", new Vector2(0, -160), new Vector2(540, 40), 20, Color.white, font);
-            ctrl.txtEstadoLogin = CrearTexto(pLogin.transform, "", new Vector2(0, -215), new Vector2(540, 55), 18, new Color(0.8f, 0.9f, 1f), font);
+            var tTitLogin = CrearTexto(pLogin.transform, "NEON VORTEX", new Vector2(0, 245), new Vector2(580, 58), 44, cian, font, FontStyles.Bold);
+            tTitLogin.characterSpacing = 10f;
+            var tSubLogin = CrearTexto(pLogin.transform, "I R I S   •   3 D   R H Y T H M   M U L T I P L A Y E R", new Vector2(0, 198), new Vector2(580, 28), 14, new Color(0.75f, 0.88f, 1f, 0.85f), font);
+            CrearLineaDivisora(pLogin.transform, new Vector2(0, 174), new Vector2(480, 4), sprLinea, cian);
 
-            // 2. Panel Lobby
-            GameObject pLobby = CrearPanel(canvasObj.transform, "PanelLobby", new Vector2(820, 660), panelBg);
+            CrearTexto(pLogin.transform, "CORREO ELECTRÓNICO", new Vector2(-130, 134), new Vector2(260, 24), 13, new Color(0.65f, 0.85f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.inputCorreo = CrearInput(pLogin.transform, "jugador@iris.com", new Vector2(0, 96), new Vector2(520, 50), sprInput, font, false);
+            CrearTexto(pLogin.transform, "CONTRASEÑA", new Vector2(-130, 48), new Vector2(260, 24), 13, new Color(0.65f, 0.85f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.inputClave = CrearInput(pLogin.transform, "••••••••", new Vector2(0, 10), new Vector2(520, 50), sprInput, font, true);
+
+            ctrl.btnIniciarSesion = CrearBoton(pLogin.transform, "INICIAR SESIÓN", new Vector2(-135, -72), new Vector2(248, 54), sprBoton, cian, font);
+            ctrl.btnRegistrarCuenta = CrearBoton(pLogin.transform, "CREAR CUENTA", new Vector2(135, -72), new Vector2(248, 54), sprBoton, magenta, font);
+            ctrl.btnConsultarRecord = CrearBoton(pLogin.transform, "CONSULTAR MI RÉCORD", new Vector2(0, -142), new Vector2(520, 44), sprBoton, new Color(0.35f, 0.72f, 1f), font);
+
+            GameObject cardRecord = CrearPanel(pLogin.transform, "CardRecord", new Vector2(0, -210), new Vector2(520, 54), sprPanel, subCardTint, false);
+            ctrl.txtRecordLogin = CrearTexto(cardRecord.transform, "Mejor Puntaje Iris: —", Vector2.zero, new Vector2(490, 40), 18, oro, font, FontStyles.Bold);
+            ctrl.txtEstadoLogin = CrearTexto(pLogin.transform, "", new Vector2(0, -268), new Vector2(540, 44), 16, new Color(0.85f, 0.92f, 1f), font);
+
+            // 2. Panel Lobby (Layout 2 columnas)
+            GameObject pLobby = CrearPanel(canvasObj.transform, "PanelLobby", Vector2.zero, new Vector2(1060, 700), sprPanel, panelTint, true);
             ctrl.panelLobby = pLobby;
-            CrearTexto(pLobby.transform, "SALA MULTIJUGADOR", new Vector2(0, 275), new Vector2(700, 55), 32, cian, font);
-            ctrl.inputIP = CrearInput(pLobby.transform, "IP Host (127.0.0.1)", new Vector2(-210, 200), new Vector2(280, 48), font, false);
-            ctrl.btnHost = CrearBoton(pLobby.transform, "CREAR SALA (HOST)", new Vector2(40, 200), new Vector2(200, 48), cian, font);
-            ctrl.btnCliente = CrearBoton(pLobby.transform, "UNIRSE (CLIENTE)", new Vector2(260, 200), new Vector2(200, 48), magenta, font);
-            CrearTexto(pLobby.transform, "CANCIÓN (Solo Host):", new Vector2(-220, 125), new Vector2(280, 36), 18, Color.white, font);
-            ctrl.dropdownCancion = CrearDropdown(pLobby.transform, new Vector2(110, 125), new Vector2(420, 44), font);
-            CrearTexto(pLobby.transform, "DIFICULTAD (Solo Host):", new Vector2(-220, 65), new Vector2(280, 36), 18, Color.white, font);
-            ctrl.dropdownDificultad = CrearDropdown(pLobby.transform, new Vector2(110, 65), new Vector2(420, 44), font);
-            ctrl.txtSeleccionHostMirror = CrearTexto(pLobby.transform, "Selección del Host: —", new Vector2(0, -15), new Vector2(740, 75), 20, new Color(0.75f, 1f, 1f), font);
-            ctrl.txtJugadoresLobby = CrearTexto(pLobby.transform, "Esperando conexión...", new Vector2(0, -110), new Vector2(740, 95), 20, Color.white, font);
-            ctrl.txtEstadoLobby = CrearTexto(pLobby.transform, "", new Vector2(0, -185), new Vector2(740, 40), 18, Color.yellow, font);
-            ctrl.btnIniciarPartida = CrearBoton(pLobby.transform, "INICIAR PARTIDA", new Vector2(0, -250), new Vector2(360, 60), cian, font);
+            var tTitLobby = CrearTexto(pLobby.transform, "SALA MULTIJUGADOR", new Vector2(0, 298), new Vector2(800, 52), 36, cian, font, FontStyles.Bold);
+            tTitLobby.characterSpacing = 8f;
+            CrearLineaDivisora(pLobby.transform, new Vector2(0, 264), new Vector2(880, 4), sprLinea, magenta);
+
+            // Columna Izquierda: Conexión y Jugadores
+            GameObject colIzq = CrearPanel(pLobby.transform, "CardConexion", new Vector2(-245, 22), new Vector2(470, 430), sprPanel, subCardTint, false);
+            CrearTexto(colIzq.transform, "CONEXIÓN DE RED", new Vector2(0, 182), new Vector2(420, 30), 18, cian, font, FontStyles.Bold);
+            CrearLineaDivisora(colIzq.transform, new Vector2(0, 160), new Vector2(360, 3), sprLinea, cian);
+            ctrl.inputIP = CrearInput(colIzq.transform, "IP Host (127.0.0.1)", new Vector2(0, 118), new Vector2(410, 46), sprInput, font, false);
+            ctrl.btnHost = CrearBoton(colIzq.transform, "CREAR SALA (HOST)", new Vector2(-104, 52), new Vector2(198, 50), sprBoton, cian, font);
+            ctrl.btnCliente = CrearBoton(colIzq.transform, "UNIRSE (CLIENTE)", new Vector2(104, 52), new Vector2(198, 50), sprBoton, magenta, font);
+            ctrl.txtJugadoresLobby = CrearTexto(colIzq.transform, "Esperando conexión...", new Vector2(0, -68), new Vector2(410, 140), 19, Color.white, font);
+            ctrl.txtEstadoLobby = CrearTexto(colIzq.transform, "", new Vector2(0, -172), new Vector2(410, 44), 16, oro, font);
+
+            // Columna Derecha: Configuración de Partida
+            GameObject colDer = CrearPanel(pLobby.transform, "CardConfig", new Vector2(245, 22), new Vector2(470, 430), sprPanel, subCardTint, false);
+            CrearTexto(colDer.transform, "CONFIGURACIÓN (HOST)", new Vector2(0, 182), new Vector2(420, 30), 18, magenta, font, FontStyles.Bold);
+            CrearLineaDivisora(colDer.transform, new Vector2(0, 160), new Vector2(360, 3), sprLinea, magenta);
+            CrearTexto(colDer.transform, "PISTA MUSICAL", new Vector2(-105, 118), new Vector2(200, 26), 14, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.dropdownCancion = CrearDropdown(colDer.transform, new Vector2(0, 82), new Vector2(410, 46), sprInput, font);
+            CrearTexto(colDer.transform, "DIFICULTAD", new Vector2(-105, 24), new Vector2(200, 26), 14, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.dropdownDificultad = CrearDropdown(colDer.transform, new Vector2(0, -12), new Vector2(410, 46), sprInput, font);
+            ctrl.txtSeleccionHostMirror = CrearTexto(colDer.transform, "Selección del Host: —", new Vector2(0, -125), new Vector2(410, 110), 18, new Color(0.75f, 1f, 1f), font);
+
+            ctrl.btnIniciarPartida = CrearBoton(pLobby.transform, "INICIAR PARTIDA", new Vector2(0, -268), new Vector2(420, 62), sprBoton, cian, font);
 
             // 3. Overlay Conteo 3-2-1
-            GameObject pConteo = CrearPanel(canvasObj.transform, "OverlayConteo", new Vector2(700, 360), new Color(0f, 0f, 0f, 0.35f));
+            GameObject pConteo = new GameObject("OverlayConteo");
+            pConteo.transform.SetParent(canvasObj.transform, false);
+            var rtConteo = pConteo.AddComponent<RectTransform>();
+            rtConteo.sizeDelta = new Vector2(820, 360);
+            pConteo.AddComponent<CanvasGroup>();
             ctrl.overlayConteo = pConteo;
-            ctrl.txtConteoNumero = CrearTexto(pConteo.transform, "3", new Vector2(0, 35), new Vector2(500, 180), 140, cian, font);
-            ctrl.txtConteoSubtitulo = CrearTexto(pConteo.transform, "", new Vector2(0, -100), new Vector2(660, 50), 24, Color.white, font);
+            ctrl.txtConteoNumero = CrearTexto(pConteo.transform, "3", new Vector2(0, 45), new Vector2(500, 180), 155, cian, font, FontStyles.Bold);
+            GameObject pillConteo = CrearPanel(pConteo.transform, "PillSubtitulo", new Vector2(0, -105), new Vector2(680, 52), sprPanel, subCardTint, false);
+            ctrl.txtConteoSubtitulo = CrearTexto(pillConteo.transform, "", Vector2.zero, new Vector2(640, 40), 20, Color.white, font, FontStyles.Bold);
 
-            // 4. HUD en Partida
+            // 4. HUD en Partida (Pods de esquina limpios)
             GameObject pHud = new GameObject("HUDPartida");
             pHud.transform.SetParent(canvasObj.transform, false);
             var rtHud = pHud.AddComponent<RectTransform>();
             rtHud.anchorMin = Vector2.zero; rtHud.anchorMax = Vector2.one; rtHud.sizeDelta = Vector2.zero;
+            pHud.AddComponent<CanvasGroup>();
             ctrl.hudPartida = pHud;
 
-            ctrl.txtVidas = CrearTexto(pHud.transform, "VIDAS: 20 / 20", new Vector2(-720, 460), new Vector2(320, 40), 24, Color.white, font);
-            ctrl.barraVidas = CrearBarra(pHud.transform, new Vector2(-720, 420), new Vector2(320, 18), cian);
-            ctrl.barraMegaTurbo = CrearBarra(pHud.transform, new Vector2(-720, 392), new Vector2(320, 10), new Color(1f, 0.85f, 0f));
-            ctrl.barraProgresoCancion = CrearBarra(pHud.transform, new Vector2(0, 500), new Vector2(720, 10), magenta);
-            ctrl.txtPuntaje = CrearTexto(pHud.transform, "0", new Vector2(740, 460), new Vector2(320, 52), 36, cian, font);
-            ctrl.txtCombo = CrearTexto(pHud.transform, "COMBO x1", new Vector2(740, 410), new Vector2(320, 40), 24, new Color(1f, 0.85f, 0f), font);
-            ctrl.txtRivalInfo = CrearTexto(pHud.transform, "", new Vector2(740, 340), new Vector2(340, 70), 18, Color.white, font);
-            ctrl.txtNearMissPopup = CrearTexto(pHud.transform, "¡ESQUIVE +150!", new Vector2(0, 160), new Vector2(460, 60), 34, new Color(1f, 0.9f, 0.2f), font);
-            ctrl.bannerEspectador = CrearTexto(pHud.transform, "MODO ESPECTADOR — OBSERVANDO AL RIVAL", new Vector2(0, -430), new Vector2(760, 50), 24, magenta, font).gameObject;
+            // Pod Izquierdo (Vidas + Mega Turbo)
+            GameObject podIzq = CrearPanel(pHud.transform, "PodIzq", new Vector2(-735, 435), new Vector2(360, 128), sprPanel, subCardTint, false);
+            ctrl.txtVidas = CrearTexto(podIzq.transform, "VIDAS: 20 / 20", new Vector2(0, 34), new Vector2(320, 32), 21, Color.white, font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.barraVidas = CrearBarra(podIzq.transform, new Vector2(0, -2), new Vector2(320, 18), sprBarra, cian);
+            ctrl.barraMegaTurbo = CrearBarra(podIzq.transform, new Vector2(0, -32), new Vector2(320, 10), sprBarra, oro);
+
+            // Centro Superior (Progreso de canción)
+            ctrl.barraProgresoCancion = CrearBarra(pHud.transform, new Vector2(0, 496), new Vector2(720, 10), sprBarra, magenta);
+
+            // Pod Derecho (Puntaje, Combo, Rival)
+            GameObject podDer = CrearPanel(pHud.transform, "PodDer", new Vector2(735, 415), new Vector2(360, 168), sprPanel, subCardTint, false);
+            ctrl.txtPuntaje = CrearTexto(podDer.transform, "0", new Vector2(0, 46), new Vector2(320, 48), 36, cian, font, FontStyles.Bold, TextAlignmentOptions.MidlineRight);
+            ctrl.txtCombo = CrearTexto(podDer.transform, "COMBO  x1", new Vector2(0, 4), new Vector2(320, 32), 22, oro, font, FontStyles.Bold, TextAlignmentOptions.MidlineRight);
+            ctrl.txtRivalInfo = CrearTexto(podDer.transform, "", new Vector2(0, -44), new Vector2(320, 52), 16, new Color(0.85f, 0.9f, 1f), font, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
+
+            ctrl.txtNearMissPopup = CrearTexto(pHud.transform, "¡ESQUIVE +150!", new Vector2(0, 185), new Vector2(480, 60), 34, oro, font, FontStyles.Bold);
+            GameObject pillEspec = CrearPanel(pHud.transform, "BannerEspectador", new Vector2(0, -435), new Vector2(680, 52), sprPanel, subCardTint, false);
+            CrearTexto(pillEspec.transform, "MODO ESPECTADOR — OBSERVANDO AL RIVAL", Vector2.zero, new Vector2(650, 40), 21, magenta, font, FontStyles.Bold);
+            ctrl.bannerEspectador = pillEspec;
             ctrl.bannerEspectador.SetActive(false);
 
             // 5. Panel Pausa Local
-            GameObject pPausa = CrearPanel(canvasObj.transform, "PanelPausa", new Vector2(540, 420), panelBg);
+            GameObject pPausa = CrearPanel(canvasObj.transform, "PanelPausa", Vector2.zero, new Vector2(560, 460), sprPanel, panelTint, true);
             ctrl.panelPausa = pPausa;
-            CrearTexto(pPausa.transform, "PAUSA", new Vector2(0, 155), new Vector2(400, 50), 34, cian, font);
-            CrearTexto(pPausa.transform, "Volumen Música", new Vector2(0, 90), new Vector2(400, 30), 20, Color.white, font);
-            ctrl.sliderVolumenMusica = CrearSlider(pPausa.transform, new Vector2(0, 55), new Vector2(380, 26));
-            CrearTexto(pPausa.transform, "Volumen SFX", new Vector2(0, 5), new Vector2(400, 30), 20, Color.white, font);
-            ctrl.sliderVolumenSFX = CrearSlider(pPausa.transform, new Vector2(0, -30), new Vector2(380, 26));
-            ctrl.btnContinuarPausa = CrearBoton(pPausa.transform, "CONTINUAR", new Vector2(0, -100), new Vector2(280, 48), cian, font);
-            ctrl.btnSalirLobbyPausa = CrearBoton(pPausa.transform, "SALIR AL LOBBY", new Vector2(0, -160), new Vector2(280, 48), magenta, font);
+            CrearTexto(pPausa.transform, "PAUSA", new Vector2(0, 175), new Vector2(420, 50), 36, cian, font, FontStyles.Bold).characterSpacing = 8f;
+            CrearLineaDivisora(pPausa.transform, new Vector2(0, 142), new Vector2(380, 4), sprLinea, cian);
+            CrearTexto(pPausa.transform, "VOLUMEN MÚSICA", new Vector2(0, 100), new Vector2(400, 28), 16, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold);
+            ctrl.sliderVolumenMusica = CrearSlider(pPausa.transform, new Vector2(0, 62), new Vector2(400, 28), sprBarra, cian);
+            CrearTexto(pPausa.transform, "VOLUMEN SFX", new Vector2(0, 10), new Vector2(400, 28), 16, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold);
+            ctrl.sliderVolumenSFX = CrearSlider(pPausa.transform, new Vector2(0, -28), new Vector2(400, 28), sprBarra, magenta);
+            ctrl.btnContinuarPausa = CrearBoton(pPausa.transform, "CONTINUAR", new Vector2(0, -104), new Vector2(300, 50), sprBoton, cian, font);
+            ctrl.btnSalirLobbyPausa = CrearBoton(pPausa.transform, "SALIR AL LOBBY", new Vector2(0, -168), new Vector2(300, 50), sprBoton, magenta, font);
 
             // 6. Panel Resultados
-            GameObject pRes = CrearPanel(canvasObj.transform, "PanelResultados", new Vector2(760, 540), panelBg);
+            GameObject pRes = CrearPanel(canvasObj.transform, "PanelResultados", Vector2.zero, new Vector2(840, 580), sprPanel, panelTint, true);
             ctrl.panelResultados = pRes;
-            ctrl.txtGanador = CrearTexto(pRes.transform, "PARTIDA FINALIZADA", new Vector2(0, 200), new Vector2(700, 60), 30, cian, font);
-            ctrl.txtResumenJugadores = CrearTexto(pRes.transform, "", new Vector2(0, 75), new Vector2(700, 140), 22, Color.white, font);
-            ctrl.btnGuardarFirebase = CrearBoton(pRes.transform, "GUARDAR RESULTADO EN FIREBASE", new Vector2(0, -55), new Vector2(440, 52), cian, font);
-            ctrl.txtEstadoGuardado = CrearTexto(pRes.transform, "", new Vector2(0, -115), new Vector2(680, 40), 19, new Color(0.7f, 1f, 0.8f), font);
-            ctrl.btnJugarDeNuevo = CrearBoton(pRes.transform, "JUGAR DE NUEVO", new Vector2(-150, -185), new Vector2(260, 52), cian, font);
-            ctrl.btnVolverLobbyResultados = CrearBoton(pRes.transform, "VOLVER AL LOBBY", new Vector2(150, -185), new Vector2(260, 52), magenta, font);
+            ctrl.txtGanador = CrearTexto(pRes.transform, "PARTIDA FINALIZADA", new Vector2(0, 222), new Vector2(760, 56), 32, cian, font, FontStyles.Bold);
+            CrearLineaDivisora(pRes.transform, new Vector2(0, 184), new Vector2(680, 4), sprLinea, oro);
+            GameObject cardResumen = CrearPanel(pRes.transform, "CardResumen", new Vector2(0, 75), new Vector2(740, 175), sprPanel, subCardTint, false);
+            ctrl.txtResumenJugadores = CrearTexto(cardResumen.transform, "", Vector2.zero, new Vector2(700, 150), 21, Color.white, font);
+            ctrl.btnGuardarFirebase = CrearBoton(pRes.transform, "GUARDAR RESULTADO EN FIREBASE", new Vector2(0, -68), new Vector2(480, 54), sprBoton, cian, font);
+            ctrl.txtEstadoGuardado = CrearTexto(pRes.transform, "", new Vector2(0, -128), new Vector2(720, 40), 18, new Color(0.7f, 1f, 0.8f), font);
+            ctrl.btnJugarDeNuevo = CrearBoton(pRes.transform, "JUGAR DE NUEVO", new Vector2(-165, -200), new Vector2(280, 54), sprBoton, cian, font);
+            ctrl.btnVolverLobbyResultados = CrearBoton(pRes.transform, "VOLVER AL LOBBY", new Vector2(165, -200), new Vector2(280, 54), sprBoton, magenta, font);
         }
 
-        private static GameObject CrearPanel(Transform padre, string nombre, Vector2 size, Color color)
+        private static GameObject CrearPanel(Transform padre, string nombre, Vector2 pos, Vector2 size, Sprite sprite, Color color, bool conCanvasGroup)
         {
             GameObject go = new GameObject(nombre);
             go.transform.SetParent(padre, false);
             var img = go.AddComponent<Image>();
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
             img.color = color;
             var rt = go.GetComponent<RectTransform>();
+            rt.anchoredPosition = pos;
             rt.sizeDelta = size;
+            if (conCanvasGroup) go.AddComponent<CanvasGroup>();
             return go;
         }
 
-        private static TMP_Text CrearTexto(Transform padre, string texto, Vector2 pos, Vector2 size, float fontSize, Color color, TMP_FontAsset font)
+        private static void CrearLineaDivisora(Transform padre, Vector2 pos, Vector2 size, Sprite sprite, Color color)
+        {
+            GameObject go = new GameObject("LineaDivisora");
+            go.transform.SetParent(padre, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = color;
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
+        private static TMP_Text CrearTexto(
+            Transform padre, string texto, Vector2 pos, Vector2 size, float fontSize, Color color,
+            TMP_FontAsset font, FontStyles estilo = FontStyles.Normal, TextAlignmentOptions align = TextAlignmentOptions.Center)
         {
             GameObject go = new GameObject("Txt");
             go.transform.SetParent(padre, false);
             var tmp = go.AddComponent<TextMeshProUGUI>();
             tmp.text = texto;
             tmp.fontSize = fontSize;
+            tmp.fontStyle = estilo;
             tmp.color = color;
-            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.alignment = align;
             if (font != null) tmp.font = font;
             var rt = go.GetComponent<RectTransform>();
             rt.anchoredPosition = pos;
@@ -619,26 +740,33 @@ namespace Iris.Editor
             return tmp;
         }
 
-        private static Button CrearBoton(Transform padre, string texto, Vector2 pos, Vector2 size, Color color, TMP_FontAsset font)
+        private static Button CrearBoton(Transform padre, string texto, Vector2 pos, Vector2 size, Sprite sprite, Color color, TMP_FontAsset font)
         {
             GameObject go = new GameObject("Btn_" + texto);
             go.transform.SetParent(padre, false);
             var img = go.AddComponent<Image>();
-            img.color = new Color(color.r * 0.25f, color.g * 0.25f, color.b * 0.25f, 0.95f);
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(color.r * 0.45f, color.g * 0.45f, color.b * 0.45f, 0.96f);
             var btn = go.AddComponent<Button>();
+            btn.targetGraphic = img;
+            go.AddComponent<BotonNeonAnimado>();
             var rt = go.GetComponent<RectTransform>();
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
-            CrearTexto(go.transform, texto, Vector2.zero, size, 18, color, font);
+            var txt = CrearTexto(go.transform, texto, Vector2.zero, size, 18, Color.white, font, FontStyles.Bold);
+            txt.characterSpacing = 3f;
             return btn;
         }
 
-        private static TMP_InputField CrearInput(Transform padre, string placeholder, Vector2 pos, Vector2 size, TMP_FontAsset font, bool password)
+        private static TMP_InputField CrearInput(Transform padre, string placeholder, Vector2 pos, Vector2 size, Sprite sprite, TMP_FontAsset font, bool password)
         {
             GameObject go = new GameObject("Input");
             go.transform.SetParent(padre, false);
             var img = go.AddComponent<Image>();
-            img.color = new Color(0.08f, 0.1f, 0.2f, 0.95f);
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.22f, 0.35f, 0.55f, 0.95f);
             var rt = go.GetComponent<RectTransform>();
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
@@ -648,15 +776,13 @@ namespace Iris.Editor
             textArea.transform.SetParent(go.transform, false);
             var rtArea = textArea.AddComponent<RectTransform>();
             rtArea.anchorMin = Vector2.zero; rtArea.anchorMax = Vector2.one;
-            rtArea.offsetMin = new Vector2(12, 4); rtArea.offsetMax = new Vector2(-12, -4);
+            rtArea.offsetMin = new Vector2(14, 4); rtArea.offsetMax = new Vector2(-14, -4);
             textArea.AddComponent<RectMask2D>();
 
-            var ph = CrearTexto(textArea.transform, placeholder, Vector2.zero, size, 18, new Color(0.6f, 0.6f, 0.7f, 0.7f), font);
-            ph.alignment = TextAlignmentOptions.MidlineLeft;
+            var ph = CrearTexto(textArea.transform, placeholder, Vector2.zero, size, 18, new Color(0.6f, 0.72f, 0.85f, 0.65f), font, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             ph.rectTransform.anchorMin = Vector2.zero; ph.rectTransform.anchorMax = Vector2.one; ph.rectTransform.sizeDelta = Vector2.zero;
 
-            var txt = CrearTexto(textArea.transform, "", Vector2.zero, size, 18, Color.white, font);
-            txt.alignment = TextAlignmentOptions.MidlineLeft;
+            var txt = CrearTexto(textArea.transform, "", Vector2.zero, size, 18, Color.white, font, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
             txt.rectTransform.anchorMin = Vector2.zero; txt.rectTransform.anchorMax = Vector2.one; txt.rectTransform.sizeDelta = Vector2.zero;
 
             input.textViewport = rtArea;
@@ -666,28 +792,53 @@ namespace Iris.Editor
             return input;
         }
 
-        private static TMP_Dropdown CrearDropdown(Transform padre, Vector2 pos, Vector2 size, TMP_FontAsset font)
+        private static TMP_Dropdown CrearDropdown(Transform padre, Vector2 pos, Vector2 size, Sprite sprite, TMP_FontAsset font)
         {
             var res = TMP_DefaultControls.CreateDropdown(new TMP_DefaultControls.Resources());
             res.transform.SetParent(padre, false);
             var rt = res.GetComponent<RectTransform>();
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
-            var dd = res.GetComponent<TMP_Dropdown>();
-            if (font != null)
+
+            var bgImg = res.GetComponent<Image>();
+            if (bgImg != null)
             {
-                if (dd.captionText != null) dd.captionText.font = font;
-                if (dd.itemText != null) dd.itemText.font = font;
+                bgImg.sprite = sprite;
+                bgImg.type = Image.Type.Sliced;
+                bgImg.color = new Color(0.22f, 0.35f, 0.55f, 0.96f);
+            }
+
+            var dd = res.GetComponent<TMP_Dropdown>();
+            if (dd.captionText != null)
+            {
+                if (font != null) dd.captionText.font = font;
+                dd.captionText.color = Color.white;
+                dd.captionText.fontSize = 17;
+            }
+            if (dd.itemText != null)
+            {
+                if (font != null) dd.itemText.font = font;
+                dd.itemText.color = Color.white;
+                dd.itemText.fontSize = 16;
+            }
+            if (dd.template != null)
+            {
+                var tmplImg = dd.template.GetComponent<Image>();
+                if (tmplImg != null) tmplImg.color = new Color(0.05f, 0.08f, 0.16f, 0.98f);
+                var itemBg = dd.template.GetComponentInChildren<Toggle>()?.GetComponentInChildren<Image>();
+                if (itemBg != null) itemBg.color = new Color(0.09f, 0.14f, 0.28f, 0.95f);
             }
             return dd;
         }
 
-        private static Image CrearBarra(Transform padre, Vector2 pos, Vector2 size, Color color)
+        private static Image CrearBarra(Transform padre, Vector2 pos, Vector2 size, Sprite sprite, Color color)
         {
             GameObject bg = new GameObject("BarraBG");
             bg.transform.SetParent(padre, false);
             var imgBg = bg.AddComponent<Image>();
-            imgBg.color = new Color(0.1f, 0.1f, 0.18f, 0.8f);
+            imgBg.sprite = sprite;
+            imgBg.type = Image.Type.Sliced;
+            imgBg.color = new Color(0.08f, 0.1f, 0.18f, 0.88f);
             var rtBg = bg.GetComponent<RectTransform>();
             rtBg.anchoredPosition = pos;
             rtBg.sizeDelta = size;
@@ -695,6 +846,7 @@ namespace Iris.Editor
             GameObject fill = new GameObject("Fill");
             fill.transform.SetParent(bg.transform, false);
             var imgFill = fill.AddComponent<Image>();
+            imgFill.sprite = sprite;
             imgFill.color = color;
             imgFill.type = Image.Type.Filled;
             imgFill.fillMethod = Image.FillMethod.Horizontal;
@@ -703,14 +855,22 @@ namespace Iris.Editor
             return imgFill;
         }
 
-        private static Slider CrearSlider(Transform padre, Vector2 pos, Vector2 size)
+        private static Slider CrearSlider(Transform padre, Vector2 pos, Vector2 size, Sprite sprite, Color color)
         {
             var go = DefaultControls.CreateSlider(new DefaultControls.Resources());
             go.transform.SetParent(padre, false);
             var rt = go.GetComponent<RectTransform>();
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
-            return go.GetComponent<Slider>();
+
+            var slider = go.GetComponent<Slider>();
+            var bg = go.transform.Find("Background")?.GetComponent<Image>();
+            if (bg != null) { bg.sprite = sprite; bg.type = Image.Type.Sliced; bg.color = new Color(0.1f, 0.14f, 0.25f, 0.95f); }
+            var fill = slider.fillRect != null ? slider.fillRect.GetComponent<Image>() : null;
+            if (fill != null) { fill.sprite = sprite; fill.type = Image.Type.Sliced; fill.color = color; }
+            var handle = slider.handleRect != null ? slider.handleRect.GetComponent<Image>() : null;
+            if (handle != null) { handle.color = Color.white; }
+            return slider;
         }
 
         private static void EnsureFolder(string path)

@@ -91,6 +91,7 @@ namespace Iris.UI
         private bool pausaAbierta;
         private bool callbacksRedRegistrados;
         private float timerNearMissPopup;
+        private float escalaConteoAnim = 1f;
         private readonly StringBuilder sb = new StringBuilder(256);
 
         private void Start()
@@ -174,13 +175,30 @@ namespace Iris.UI
 
         private void MostrarSoloPanel(GameObject panelActivo)
         {
-            if (panelLogin != null) panelLogin.SetActive(panelActivo == panelLogin);
-            if (panelLobby != null) panelLobby.SetActive(panelActivo == panelLobby);
-            if (overlayConteo != null) overlayConteo.SetActive(panelActivo == overlayConteo);
-            if (hudPartida != null) hudPartida.SetActive(panelActivo == hudPartida);
+            GameObject[] todos = { panelLogin, panelLobby, overlayConteo, hudPartida, panelResultados };
+            foreach (var p in todos)
+            {
+                if (p == null) continue;
+                bool activo = p == panelActivo;
+                p.SetActive(activo);
+                if (activo && p.TryGetComponent<CanvasGroup>(out var cg))
+                    StartCoroutine(AnimarFadePanel(cg));
+            }
             if (panelPausa != null) panelPausa.SetActive(false);
-            if (panelResultados != null) panelResultados.SetActive(panelActivo == panelResultados);
             pausaAbierta = false;
+        }
+
+        private static IEnumerator AnimarFadePanel(CanvasGroup cg)
+        {
+            cg.alpha = 0f;
+            float t = 0f;
+            while (t < 1f && cg != null)
+            {
+                t += Time.unscaledDeltaTime * 5.5f;
+                cg.alpha = Mathf.Clamp01(t);
+                yield return null;
+            }
+            if (cg != null) cg.alpha = 1f;
         }
 
         // ==================== LOGIN FIREBASE ====================
@@ -427,7 +445,11 @@ namespace Iris.UI
         private void AlCambiarTextoConteo(string texto)
         {
             if (txtConteoNumero != null)
+            {
                 txtConteoNumero.text = texto;
+                escalaConteoAnim = 1.45f;
+                txtConteoNumero.transform.localScale = Vector3.one * escalaConteoAnim;
+            }
         }
 
         private void AlOcurrirNearMiss(int bonus)
@@ -435,11 +457,18 @@ namespace Iris.UI
             if (txtNearMissPopup == null) return;
             txtNearMissPopup.text = $"¡ESQUIVE +{bonus}!";
             txtNearMissPopup.gameObject.SetActive(true);
+            txtNearMissPopup.transform.localScale = Vector3.one * 1.35f;
             timerNearMissPopup = 0.85f;
         }
 
         private void Update()
         {
+            if (txtConteoNumero != null && escalaConteoAnim > 1.001f)
+            {
+                escalaConteoAnim = Mathf.Lerp(escalaConteoAnim, 1f, Time.unscaledDeltaTime * 8f);
+                txtConteoNumero.transform.localScale = Vector3.one * escalaConteoAnim;
+            }
+
             if (panelLobby != null && panelLobby.activeSelf)
                 ActualizarListaJugadoresLobby();
 
@@ -468,6 +497,8 @@ namespace Iris.UI
             if (timerNearMissPopup > 0f)
             {
                 timerNearMissPopup -= Time.deltaTime;
+                if (txtNearMissPopup != null)
+                    txtNearMissPopup.transform.localScale = Vector3.Lerp(txtNearMissPopup.transform.localScale, Vector3.one, Time.deltaTime * 10f);
                 if (timerNearMissPopup <= 0f && txtNearMissPopup != null)
                     txtNearMissPopup.gameObject.SetActive(false);
             }
@@ -488,7 +519,15 @@ namespace Iris.UI
                 if (barraVidas != null) barraVidas.fillAmount = local.Vidas.Value / (float)Mathf.Max(1, local.vidasMaximas);
                 if (barraMegaTurbo != null) barraMegaTurbo.fillAmount = local.EnergiaMegaTurbo;
                 if (txtPuntaje != null) txtPuntaje.text = local.Puntaje.Value.ToString("N0");
-                if (txtCombo != null) txtCombo.text = $"COMBO x{local.Combo.Value}";
+                if (txtCombo != null)
+                {
+                    int c = local.Combo.Value;
+                    txtCombo.text = c >= 5 ? "FEVER  x5" : $"COMBO  x{c}";
+                    txtCombo.color = c >= 5 ? new Color(1f, 0.85f, 0.15f)
+                        : (c == 4 ? new Color(1f, 0.25f, 0.75f)
+                        : (c == 3 ? new Color(0.25f, 0.65f, 1f)
+                        : (c == 2 ? Color.cyan : Color.white)));
+                }
                 if (bannerEspectador != null) bannerEspectador.SetActive(!local.EstaViva.Value);
             }
 

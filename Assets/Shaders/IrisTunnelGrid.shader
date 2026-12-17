@@ -7,7 +7,7 @@ Shader "Iris/TunnelGrid"
         [HDR] _AccentColor ("Secondary Neon Color", Color) = (2.4, 0.2, 1.8, 1)
         _FogColor ("Fog Color", Color) = (0.039, 0.019, 0.078, 1)
         _GridTiling ("Grid Tiling (Radial, Z)", Vector) = (16, 4, 0, 0)
-        _LineWidth ("Line Width", Range(0.01, 0.25)) = 0.055
+        _LineWidth ("Line Width", Range(0.005, 0.25)) = 0.014
         _FogStart ("Fog Start Z", Float) = 28.0
         _FogEnd ("Fog End Z", Float) = 115.0
         _CurveStrength ("Curve Influence", Float) = 0.0022
@@ -98,19 +98,19 @@ Shader "Iris/TunnelGrid"
                 float zCoord = IN.uv.y * _GridTiling.y + _IrisTunnelScroll;
 
                 float railLine = GridLineAA(radialCoord, _LineWidth);
-                float ringLine = GridLineAA(zCoord, _LineWidth * (1.0 + _IrisBassEnergy * 0.75));
+                float ringLine = GridLineAA(zCoord, _LineWidth * (0.9 + _IrisBassEnergy * 0.25));
 
                 float pulseWave = 0.5 + 0.5 * sin(IN.posWS.z * 0.25 - _Time.y * 6.0);
-                float bassBoost = 1.0 + _IrisBassEnergy * 1.65;
-                float vocalBoost = 1.0 + _IrisVocalEnergy * 1.25;
+                float bassBoost = 0.90 + _IrisBassEnergy * 0.55;
+                float vocalBoost = 0.85 + _IrisVocalEnergy * 0.45;
 
                 float3 viewDir = normalize(GetCameraPositionWS() - IN.posWS);
                 float fresnel = pow(1.0 - saturate(abs(dot(normalize(IN.normalWS), viewDir))), 2.5);
 
                 half3 col = _BaseColor.rgb;
-                col += _NeonColor.rgb * railLine * (0.85 + _IrisHighEnergy * 0.8);
+                col += _NeonColor.rgb * railLine * (0.75 + _IrisHighEnergy * 0.35);
                 col += lerp(_NeonColor.rgb, _AccentColor.rgb, pulseWave) * ringLine * bassBoost;
-                col += _AccentColor.rgb * fresnel * 0.22 * vocalBoost;
+                col += _AccentColor.rgb * fresnel * 0.16 * vocalBoost;
 
                 float fogFactor = saturate((IN.viewZ - _FogStart) / max(1.0, _FogEnd - _FogStart));
                 fogFactor = pow(fogFactor, 1.35);

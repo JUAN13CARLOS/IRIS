@@ -20,7 +20,7 @@ namespace Iris.Gameplay
         private static readonly int IdSpawnProgress = Shader.PropertyToID("_SpawnProgress");
 
         public TipoObstaculo tipo;
-        public float radioOrbita = 4.1f;
+        public float radioOrbita = 5.25f;
         public float zInicial = 96f;
         public float zDespawn = -6f;
 
