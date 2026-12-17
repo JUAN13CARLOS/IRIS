@@ -86,19 +86,21 @@ namespace Iris.Core
                 // Si falla la lectura previa, continuamos con el guardado no destructivo.
             }
 
-            long nuevoMejor = Math.Max(mejorPrevio, (long)puntos);
+            int puntosSeguros = Mathf.Max(0, puntos);
+            int comboSeguro = Mathf.Clamp(comboMax, 1, 5);
+            long nuevoMejor = Math.Max(mejorPrevio, (long)puntosSeguros);
 
             var datos = new Dictionary<string, object>
             {
-                ["puntosIris"] = puntos,
+                ["puntosIris"] = puntosSeguros,
                 ["mejorPuntajeIris"] = nuevoMejor,
-                ["comboMaxIris"] = comboMax,
-                ["dificultadIris"] = dificultad ?? "NORMAL",
-                ["cancionIris"] = cancion ?? "Desconocida",
+                ["comboMaxIris"] = comboSeguro,
+                ["dificultadIris"] = string.IsNullOrWhiteSpace(dificultad) ? "NORMAL" : dificultad,
+                ["cancionIris"] = string.IsNullOrWhiteSpace(cancion) ? "Desconocida" : cancion,
                 ["actualizadoIrisEn"] = FieldValue.ServerTimestamp
             };
 
-            // SetOptions.MergeAll preserva el campo 'puntos' de Lab3 intacto.
+            // Colección dedicada resultados_iris para respetar las reglas de Firestore sin tocar Lab3.
             await docRef.SetAsync(datos, SetOptions.MergeAll);
             return nuevoMejor;
         }
@@ -108,7 +110,7 @@ namespace Iris.Core
             if (auth?.CurrentUser == null)
                 throw new InvalidOperationException("Inicie sesión primero.");
 
-            return baseDatos.Collection("resultados").Document(auth.CurrentUser.UserId);
+            return baseDatos.Collection("resultados_iris").Document(auth.CurrentUser.UserId);
         }
     }
 }
