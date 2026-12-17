@@ -43,11 +43,12 @@ namespace Iris.UI
         public TMP_InputField inputClave;
         public Button btnIniciarSesion;
         public Button btnRegistrarCuenta;
-        public Button btnConsultarRecord;
         public TMP_Text txtEstadoLogin;
-        public TMP_Text txtRecordLogin;
 
         [Header("Lobby Multijugador")]
+        public TMP_Text txtPerfilLobby;
+        public Button btnConsultarRecord;
+        public Button btnCerrarSesion;
         public TMP_InputField inputIP;
         public Button btnHost;
         public Button btnCliente;
@@ -137,6 +138,7 @@ namespace Iris.UI
             if (btnIniciarSesion != null) btnIniciarSesion.onClick.AddListener(AlPulsarIniciarSesion);
             if (btnRegistrarCuenta != null) btnRegistrarCuenta.onClick.AddListener(AlPulsarRegistrarCuenta);
             if (btnConsultarRecord != null) btnConsultarRecord.onClick.AddListener(AlPulsarConsultarRecord);
+            if (btnCerrarSesion != null) btnCerrarSesion.onClick.AddListener(AlPulsarCerrarSesion);
 
             if (btnHost != null) btnHost.onClick.AddListener(AlPulsarHost);
             if (btnCliente != null) btnCliente.onClick.AddListener(AlPulsarCliente);
@@ -243,6 +245,7 @@ namespace Iris.UI
                 sesionIniciada = true;
                 MostrarSoloPanel(panelLobby);
                 ActualizarLobbyUI();
+                _ = CargarResumenLobbyAsync();
             }
             catch (Exception ex)
             {
@@ -254,22 +257,47 @@ namespace Iris.UI
         private async void AlPulsarConsultarRecord()
         {
             SintetizadorSFX.Instancia?.ReproducirClick();
-            if (servicioFirebase == null || !servicioFirebase.SesionActiva)
-            {
-                if (txtRecordLogin != null) txtRecordLogin.text = "Récord Iris: Inicie sesión primero";
-                return;
-            }
+            await CargarResumenLobbyAsync();
+        }
+
+        private async Task CargarResumenLobbyAsync()
+        {
+            if (servicioFirebase == null || !servicioFirebase.SesionActiva) return;
+
+            string correo = servicioFirebase.CorreoActual;
+            if (txtPerfilLobby != null)
+                txtPerfilLobby.text = $"{correo}  |  Consultando Firestore...";
 
             try
             {
-                long? mejor = await ConTimeout(servicioFirebase.CargarMejorPuntajeAsync(), TimeoutSegundos);
-                if (txtRecordLogin != null)
-                    txtRecordLogin.text = mejor.HasValue ? $"Mejor Puntaje Iris: {mejor.Value}" : "Sin récord Iris previo";
+                var resumen = await ConTimeout(servicioFirebase.CargarResumenAsync(), TimeoutSegundos);
+                if (txtPerfilLobby != null)
+                {
+                    if (resumen.tieneDatos)
+                        txtPerfilLobby.text = $"{correo}  |  Mejor Récord: {resumen.mejorPuntaje:N0} pts  |  Último: {resumen.ultimoPuntaje:N0} pts (x{resumen.comboMax})";
+                    else
+                        txtPerfilLobby.text = $"{correo}  |  Sin puntaje guardado aún";
+                }
             }
             catch (Exception ex)
             {
-                if (txtRecordLogin != null) txtRecordLogin.text = $"Error: {ex.Message}";
+                if (txtPerfilLobby != null)
+                    txtPerfilLobby.text = $"{correo}  |  Error al consultar: {ex.Message}";
             }
+        }
+
+        private void AlPulsarCerrarSesion()
+        {
+            SintetizadorSFX.Instancia?.ReproducirClick();
+            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                NetworkManager.Singleton.Shutdown();
+
+            servicioFirebase?.CerrarSesion();
+            sesionIniciada = false;
+            SetBotonesLoginInteractivos(true);
+            if (inputClave != null) inputClave.text = string.Empty;
+            MostrarSoloPanel(panelLogin);
+            ActualizarEstadoLogin("Sesión cerrada. Puede ingresar con otra cuenta.");
         }
 
         private void SetBotonesLoginInteractivos(bool v)
@@ -421,6 +449,7 @@ namespace Iris.UI
                 case EstadoJuego.EsperandoEnLobby:
                     MostrarSoloPanel(panelLobby);
                     ActualizarLobbyUI();
+                    if (sesionIniciada) _ = CargarResumenLobbyAsync();
                     break;
                 case EstadoJuego.AnalizandoYConteo:
                     MostrarSoloPanel(overlayConteo);

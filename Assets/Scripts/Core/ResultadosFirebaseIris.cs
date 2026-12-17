@@ -8,9 +8,16 @@ using UnityEngine;
 
 namespace Iris.Core
 {
+    public struct ResumenFirebaseIris
+    {
+        public bool tieneDatos;
+        public long ultimoPuntaje;
+        public long mejorPuntaje;
+        public long comboMax;
+    }
+
     /// <summary>
     /// Servicio de autenticación y persistencia en Firestore para NeonVortex 3D (Iris).
-    /// Reutiliza el proyecto Firebase de Lab3 sin sobrescribir el campo 'puntos' de Lab3.
     /// </summary>
     public class ResultadosFirebaseIris : MonoBehaviour
     {
@@ -57,16 +64,28 @@ namespace Iris.Core
             await auth.CreateUserWithEmailAndPasswordAsync(correo.Trim(), clave);
         }
 
-        public async Task<long?> CargarMejorPuntajeAsync()
+        public void CerrarSesion()
+        {
+            auth?.SignOut();
+        }
+
+        public async Task<ResumenFirebaseIris> CargarResumenAsync()
         {
             await AsegurarInicializadoAsync();
             var doc = await DocumentoPropio().GetSnapshotAsync(Source.Server);
-            if (!doc.Exists) return null;
+            if (!doc.Exists) return new ResumenFirebaseIris { tieneDatos = false };
 
-            if (doc.TryGetValue<long>("mejorPuntajeIris", out long mejor))
-                return mejor;
+            var res = new ResumenFirebaseIris { tieneDatos = true };
+            if (doc.TryGetValue<long>("puntosIris", out long ult)) res.ultimoPuntaje = ult;
+            if (doc.TryGetValue<long>("mejorPuntajeIris", out long mejor)) res.mejorPuntaje = mejor;
+            if (doc.TryGetValue<long>("comboMaxIris", out long combo)) res.comboMax = combo;
+            return res;
+        }
 
-            return null;
+        public async Task<long?> CargarMejorPuntajeAsync()
+        {
+            var res = await CargarResumenAsync();
+            return res.tieneDatos ? res.mejorPuntaje : (long?)null;
         }
 
         public async Task<long> GuardarResultadoAsync(int puntos, int comboMax, string dificultad, string cancion)

@@ -579,55 +579,57 @@ namespace Iris.Editor
             Color magenta = new Color(1f, 0.22f, 0.72f, 1f);
             Color oro = new Color(1f, 0.85f, 0.2f, 1f);
 
-            // 1. Panel Login (Estética profesional sci-fi)
-            GameObject pLogin = CrearPanel(canvasObj.transform, "PanelLogin", Vector2.zero, new Vector2(660, 620), sprPanel, panelTint, true);
+            // 1. Panel Login (Limpio: solo autenticación)
+            GameObject pLogin = CrearPanel(canvasObj.transform, "PanelLogin", Vector2.zero, new Vector2(640, 480), sprPanel, panelTint, true);
             ctrl.panelLogin = pLogin;
-            var tTitLogin = CrearTexto(pLogin.transform, "NEON VORTEX", new Vector2(0, 245), new Vector2(580, 58), 44, cian, font, FontStyles.Bold);
+            var tTitLogin = CrearTexto(pLogin.transform, "NEON VORTEX", new Vector2(0, 178), new Vector2(560, 56), 44, cian, font, FontStyles.Bold);
             tTitLogin.characterSpacing = 10f;
-            var tSubLogin = CrearTexto(pLogin.transform, "I R I S   •   3 D   R H Y T H M   M U L T I P L A Y E R", new Vector2(0, 198), new Vector2(580, 28), 14, new Color(0.75f, 0.88f, 1f, 0.85f), font);
-            CrearLineaDivisora(pLogin.transform, new Vector2(0, 174), new Vector2(480, 4), sprLinea, cian);
+            CrearTexto(pLogin.transform, "I R I S   •   3 D   R H Y T H M   M U L T I P L A Y E R", new Vector2(0, 134), new Vector2(560, 26), 14, new Color(0.75f, 0.88f, 1f, 0.85f), font);
+            CrearLineaDivisora(pLogin.transform, new Vector2(0, 112), new Vector2(460, 4), sprLinea, cian);
 
-            CrearTexto(pLogin.transform, "CORREO ELECTRÓNICO", new Vector2(-130, 134), new Vector2(260, 24), 13, new Color(0.65f, 0.85f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
-            ctrl.inputCorreo = CrearInput(pLogin.transform, "jugador@iris.com", new Vector2(0, 96), new Vector2(520, 50), sprInput, font, false);
-            CrearTexto(pLogin.transform, "CONTRASEÑA", new Vector2(-130, 48), new Vector2(260, 24), 13, new Color(0.65f, 0.85f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
-            ctrl.inputClave = CrearInput(pLogin.transform, "••••••••", new Vector2(0, 10), new Vector2(520, 50), sprInput, font, true);
+            CrearTexto(pLogin.transform, "CORREO ELECTRÓNICO", new Vector2(-125, 76), new Vector2(260, 24), 13, new Color(0.65f, 0.85f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.inputCorreo = CrearInput(pLogin.transform, "jugador@iris.com", new Vector2(0, 40), new Vector2(500, 48), sprInput, font, false);
+            CrearTexto(pLogin.transform, "CONTRASEÑA", new Vector2(-125, -8), new Vector2(260, 24), 13, new Color(0.65f, 0.85f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.inputClave = CrearInput(pLogin.transform, "••••••••", new Vector2(0, -44), new Vector2(500, 48), sprInput, font, true);
 
-            ctrl.btnIniciarSesion = CrearBoton(pLogin.transform, "INICIAR SESIÓN", new Vector2(-135, -72), new Vector2(248, 54), sprBoton, cian, font);
-            ctrl.btnRegistrarCuenta = CrearBoton(pLogin.transform, "CREAR CUENTA", new Vector2(135, -72), new Vector2(248, 54), sprBoton, magenta, font);
-            ctrl.btnConsultarRecord = CrearBoton(pLogin.transform, "CONSULTAR MI RÉCORD", new Vector2(0, -142), new Vector2(520, 44), sprBoton, new Color(0.35f, 0.72f, 1f), font);
+            ctrl.btnIniciarSesion = CrearBoton(pLogin.transform, "INICIAR SESIÓN", new Vector2(-130, -122), new Vector2(240, 52), sprBoton, cian, font);
+            ctrl.btnRegistrarCuenta = CrearBoton(pLogin.transform, "CREAR CUENTA", new Vector2(130, -122), new Vector2(240, 52), sprBoton, magenta, font);
+            ctrl.txtEstadoLogin = CrearTexto(pLogin.transform, "", new Vector2(0, -190), new Vector2(520, 48), 16, new Color(0.85f, 0.92f, 1f), font);
 
-            GameObject cardRecord = CrearPanel(pLogin.transform, "CardRecord", new Vector2(0, -210), new Vector2(520, 54), sprPanel, subCardTint, false);
-            ctrl.txtRecordLogin = CrearTexto(cardRecord.transform, "Mejor Puntaje Iris: —", Vector2.zero, new Vector2(490, 40), 18, oro, font, FontStyles.Bold);
-            ctrl.txtEstadoLogin = CrearTexto(pLogin.transform, "", new Vector2(0, -268), new Vector2(540, 44), 16, new Color(0.85f, 0.92f, 1f), font);
-
-            // 2. Panel Lobby (Layout 2 columnas)
-            GameObject pLobby = CrearPanel(canvasObj.transform, "PanelLobby", Vector2.zero, new Vector2(1060, 700), sprPanel, panelTint, true);
+            // 2. Panel Lobby (Barra de perfil + récord + 2 columnas)
+            GameObject pLobby = CrearPanel(canvasObj.transform, "PanelLobby", Vector2.zero, new Vector2(1080, 740), sprPanel, panelTint, true);
             ctrl.panelLobby = pLobby;
-            var tTitLobby = CrearTexto(pLobby.transform, "SALA MULTIJUGADOR", new Vector2(0, 298), new Vector2(800, 52), 36, cian, font, FontStyles.Bold);
+            var tTitLobby = CrearTexto(pLobby.transform, "SALA MULTIJUGADOR", new Vector2(0, 322), new Vector2(800, 50), 35, cian, font, FontStyles.Bold);
             tTitLobby.characterSpacing = 8f;
-            CrearLineaDivisora(pLobby.transform, new Vector2(0, 264), new Vector2(880, 4), sprLinea, magenta);
+            CrearLineaDivisora(pLobby.transform, new Vector2(0, 288), new Vector2(920, 4), sprLinea, magenta);
+
+            // Barra de Perfil, Récord y Cerrar Sesión
+            GameObject cardPerfil = CrearPanel(pLobby.transform, "CardPerfil", new Vector2(0, 242), new Vector2(960, 58), sprPanel, subCardTint, false);
+            ctrl.txtPerfilLobby = CrearTexto(cardPerfil.transform, "Perfil: —", new Vector2(-180, 0), new Vector2(570, 42), 16, oro, font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.btnConsultarRecord = CrearBoton(cardPerfil.transform, "CONSULTAR RÉCORD", new Vector2(205, 0), new Vector2(185, 40), sprBoton, cian, font);
+            ctrl.btnCerrarSesion = CrearBoton(cardPerfil.transform, "CERRAR SESIÓN", new Vector2(390, 0), new Vector2(155, 40), sprBoton, magenta, font);
 
             // Columna Izquierda: Conexión y Jugadores
-            GameObject colIzq = CrearPanel(pLobby.transform, "CardConexion", new Vector2(-245, 22), new Vector2(470, 430), sprPanel, subCardTint, false);
-            CrearTexto(colIzq.transform, "CONEXIÓN DE RED", new Vector2(0, 182), new Vector2(420, 30), 18, cian, font, FontStyles.Bold);
-            CrearLineaDivisora(colIzq.transform, new Vector2(0, 160), new Vector2(360, 3), sprLinea, cian);
-            ctrl.inputIP = CrearInput(colIzq.transform, "IP Host (127.0.0.1)", new Vector2(0, 118), new Vector2(410, 46), sprInput, font, false);
-            ctrl.btnHost = CrearBoton(colIzq.transform, "CREAR SALA (HOST)", new Vector2(-104, 52), new Vector2(198, 50), sprBoton, cian, font);
-            ctrl.btnCliente = CrearBoton(colIzq.transform, "UNIRSE (CLIENTE)", new Vector2(104, 52), new Vector2(198, 50), sprBoton, magenta, font);
-            ctrl.txtJugadoresLobby = CrearTexto(colIzq.transform, "Esperando conexión...", new Vector2(0, -68), new Vector2(410, 140), 19, Color.white, font);
-            ctrl.txtEstadoLobby = CrearTexto(colIzq.transform, "", new Vector2(0, -172), new Vector2(410, 44), 16, oro, font);
+            GameObject colIzq = CrearPanel(pLobby.transform, "CardConexion", new Vector2(-245, -14), new Vector2(470, 415), sprPanel, subCardTint, false);
+            CrearTexto(colIzq.transform, "CONEXIÓN DE RED", new Vector2(0, 174), new Vector2(420, 30), 18, cian, font, FontStyles.Bold);
+            CrearLineaDivisora(colIzq.transform, new Vector2(0, 152), new Vector2(360, 3), sprLinea, cian);
+            ctrl.inputIP = CrearInput(colIzq.transform, "IP Host (127.0.0.1)", new Vector2(0, 110), new Vector2(410, 46), sprInput, font, false);
+            ctrl.btnHost = CrearBoton(colIzq.transform, "CREAR SALA (HOST)", new Vector2(-104, 46), new Vector2(198, 50), sprBoton, cian, font);
+            ctrl.btnCliente = CrearBoton(colIzq.transform, "UNIRSE (CLIENTE)", new Vector2(104, 46), new Vector2(198, 50), sprBoton, magenta, font);
+            ctrl.txtJugadoresLobby = CrearTexto(colIzq.transform, "Esperando conexión...", new Vector2(0, -68), new Vector2(410, 130), 19, Color.white, font);
+            ctrl.txtEstadoLobby = CrearTexto(colIzq.transform, "", new Vector2(0, -166), new Vector2(410, 44), 16, oro, font);
 
             // Columna Derecha: Configuración de Partida
-            GameObject colDer = CrearPanel(pLobby.transform, "CardConfig", new Vector2(245, 22), new Vector2(470, 430), sprPanel, subCardTint, false);
-            CrearTexto(colDer.transform, "CONFIGURACIÓN (HOST)", new Vector2(0, 182), new Vector2(420, 30), 18, magenta, font, FontStyles.Bold);
-            CrearLineaDivisora(colDer.transform, new Vector2(0, 160), new Vector2(360, 3), sprLinea, magenta);
-            CrearTexto(colDer.transform, "PISTA MUSICAL", new Vector2(-105, 118), new Vector2(200, 26), 14, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
-            ctrl.dropdownCancion = CrearDropdown(colDer.transform, new Vector2(0, 82), new Vector2(410, 46), sprInput, font);
-            CrearTexto(colDer.transform, "DIFICULTAD", new Vector2(-105, 24), new Vector2(200, 26), 14, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
-            ctrl.dropdownDificultad = CrearDropdown(colDer.transform, new Vector2(0, -12), new Vector2(410, 46), sprInput, font);
-            ctrl.txtSeleccionHostMirror = CrearTexto(colDer.transform, "Selección del Host: —", new Vector2(0, -125), new Vector2(410, 110), 18, new Color(0.75f, 1f, 1f), font);
+            GameObject colDer = CrearPanel(pLobby.transform, "CardConfig", new Vector2(245, -14), new Vector2(470, 415), sprPanel, subCardTint, false);
+            CrearTexto(colDer.transform, "CONFIGURACIÓN (HOST)", new Vector2(0, 174), new Vector2(420, 30), 18, magenta, font, FontStyles.Bold);
+            CrearLineaDivisora(colDer.transform, new Vector2(0, 152), new Vector2(360, 3), sprLinea, magenta);
+            CrearTexto(colDer.transform, "PISTA MUSICAL", new Vector2(-105, 110), new Vector2(200, 26), 14, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.dropdownCancion = CrearDropdown(colDer.transform, new Vector2(0, 74), new Vector2(410, 46), sprInput, font);
+            CrearTexto(colDer.transform, "DIFICULTAD", new Vector2(-105, 18), new Vector2(200, 26), 14, new Color(0.75f, 0.9f, 1f), font, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            ctrl.dropdownDificultad = CrearDropdown(colDer.transform, new Vector2(0, -18), new Vector2(410, 46), sprInput, font);
+            ctrl.txtSeleccionHostMirror = CrearTexto(colDer.transform, "Selección del Host: —", new Vector2(0, -125), new Vector2(410, 105), 18, new Color(0.75f, 1f, 1f), font);
 
-            ctrl.btnIniciarPartida = CrearBoton(pLobby.transform, "INICIAR PARTIDA", new Vector2(0, -268), new Vector2(420, 62), sprBoton, cian, font);
+            ctrl.btnIniciarPartida = CrearBoton(pLobby.transform, "INICIAR PARTIDA", new Vector2(0, -295), new Vector2(420, 60), sprBoton, cian, font);
 
             // 3. Overlay Conteo 3-2-1
             GameObject pConteo = new GameObject("OverlayConteo");
